@@ -38,14 +38,18 @@ HTML_TEMPLATE = """
     align-items: center; justify-content: space-between; font-weight: bold; color: #1A237E;
   }
   .home-banner {
-    background-color: #81D4FA; padding: 48px 20px 36px; text-align: center; color: #FFFFFF;
+    background-color: #81D4FA; padding: 38px 20px 28px; text-align: center; color: #FFFFFF;
   }
   .home-banner h1 { margin: 0 0 10px; font-size: 28px; text-shadow: 0 2px 4px rgba(0,0,0,0.1); }
   .home-banner p { margin: 0; color: #1A237E; font-weight: bold; font-size: 14px; }
+  .online-badge {
+    display: inline-block; margin-top: 10px; background: rgba(255, 255, 255, 0.85);
+    color: #0277BD; padding: 5px 14px; border-radius: 20px; font-size: 13px; font-weight: bold;
+  }
   .screen { display: none; flex-direction: column; flex: 1; overflow: hidden; }
   .screen.active { display: flex; }
 
-  .menu-area { padding: 36px 32px; display: flex; flex-direction: column; gap: 16px; justify-content: center; flex: 1; }
+  .menu-area { padding: 32px 32px; display: flex; flex-direction: column; gap: 16px; justify-content: center; flex: 1; }
   .btn-main {
     background-color: #29B6F6; color: white; border: none; border-radius: 12px;
     padding: 18px; font-size: 17px; font-weight: bold; cursor: pointer;
@@ -107,6 +111,7 @@ HTML_TEMPLATE = """
     <div class="home-banner">
       <h1>☁️ 재충아 놀자 ☁️</h1>
       <p id="my-profile">접속 중...</p>
+      <div class="online-badge" id="online-count">🟢 현재 접속 중: 1명</div>
     </div>
     <div class="menu-area">
       <button class="btn-main" onclick="startRandomChat()">💬 채팅 시작하기</button>
@@ -185,6 +190,7 @@ HTML_TEMPLATE = """
     sessionStorage.setItem('jaechung_uid', userId);
     sessionStorage.setItem('jaechung_uname', userName);
     document.getElementById('my-profile').innerText = `내 닉네임: ${userName}`;
+    document.getElementById('online-count').innerText = `🟢 현재 접속 중: ${data.online_count}명`;
   }
 
   async function startRandomChat() {
@@ -302,6 +308,7 @@ HTML_TEMPLATE = """
   async function pollState() {
     if (!userId) return;
     const state = await api('/api/poll');
+    document.getElementById('online-count').innerText = `🟢 현재 접속 중: ${state.online_count}명`;
     document.getElementById('btn-req-home').innerText = `💌 요청함 (${state.requests.length})`;
 
     if (document.getElementById('screen-request').classList.contains('active')) {
@@ -348,6 +355,11 @@ HTML_TEMPLATE = """
 </html>
 """
 
+def get_online_count():
+    now = time.time()
+    # 최근 5초 이내에 활동 신호(poll)가 온 활성 사용자 수 계산
+    return sum(1 for u in users.values() if now - u.get('last_seen', 0) <= 5.0)
+
 def leave_current_room(uid):
     if uid in waiting_queue:
         waiting_queue.remove(uid)
@@ -376,7 +388,8 @@ def api_init():
         else:
             users[uid]['last_seen'] = time.time()
         requests_box.setdefault(uid, [])
-    return jsonify({'user_id': uid, 'user_name': users[uid]['name']})
+        online_cnt = get_online_count()
+    return jsonify({'user_id': uid, 'user_name': users[uid]['name'], 'online_count': online_cnt})
 
 @app.route('/api/find_chat', methods=['POST'])
 def api_find_chat():
@@ -384,9 +397,11 @@ def api_find_chat():
     with lock:
         leave_current_room(uid)
         partner_id = None
+        now = time.time()
         while waiting_queue:
             cand = waiting_queue.pop(0)
-            if cand != uid and cand in users and users[cand]['partner'] is None:
+            # 현재 실제로 접속(최근 5초 이내 활동) 중인 대기자와만 매칭
+            if cand != uid and cand in users and users[cand]['partner'] is None and (now - users[cand].get('last_seen', 0) <= 5.0):
                 partner_id = cand
                 break
         if partner_id:
@@ -506,11 +521,13 @@ def api_poll():
         pname = users.get(pid, {}).get('name') if pid else None
         msgs = list(chat_rooms.get(rid, [])) if rid else []
         reqs = list(requests_box.get(uid, []))
+        online_cnt = get_online_count()
     return jsonify({
         'room_id': rid,
         'partner_name': pname,
         'messages': msgs,
-        'requests': reqs
+        'requests': reqs,
+        'online_count': online_cnt
     })
 
 if __name__ == '__main__':
