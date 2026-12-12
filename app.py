@@ -134,7 +134,7 @@ HTML_TEMPLATE = """
     </div>
     <div class="footer-contact">
       <!-- 아래 href 따옴표 안에 본인의 카카오톡 오픈채팅 링크를 넣어주세요 -->
-      <a class="btn-contact" href="https://open.kakao.com/o/여기에_오픈채팅_링크_입력" target="_blank" rel="noopener noreferrer">📩 개발자에게 문의하기</a>
+      <a class="btn-contact" href="https://open.kakao.com/o/sfPvV90i" target="_blank" rel="noopener noreferrer">📩 개발자에게 문의하기</a>
     </div>
   </div>
 
